@@ -25,6 +25,7 @@ import (
 	agentgatewayv1alpha1 "github.com/agentgateway/agentgateway/controller/api/v1alpha1/agentgateway"
 
 	"github.com/cobaltcore-dev/thalamus/api/v1alpha1"
+	"github.com/cobaltcore-dev/thalamus/internal/modelsource"
 	"github.com/cobaltcore-dev/thalamus/internal/operator/resources"
 )
 
@@ -54,12 +55,20 @@ func (r *ModelReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl
 		return ctrl.Result{}, err
 	}
 
-	before := model.DeepCopy()
-	identifiers := modelIdentifiers(model, artifact)
 	usable := isArtifactUsable(artifact) || model.Spec.Replicas == 0
+	var resolved *modelsource.ResolvedArtifact
+	if usable {
+		resolved, err = modelsource.ResolveArtifact(artifact)
+		if err != nil {
+			return ctrl.Result{}, fmt.Errorf("resolve artifact sources for model %s: %w", client.ObjectKeyFromObject(model), err)
+		}
+	}
+
+	before := model.DeepCopy()
+	identifiers := modelIdentifiers(model, resolved)
 	var applyErr error
 	if usable {
-		applyErr = r.apply(ctx, model, artifact, identifiers)
+		applyErr = r.apply(ctx, model, resolved, identifiers)
 	}
 
 	serving, observeErr := r.syncModelStatus(ctx, model, identifiers)
@@ -104,9 +113,9 @@ func (r *ModelReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl
 	return ctrl.Result{}, errors.Join(reconcileErr, patchErr)
 }
 
-func modelIdentifiers(model *v1alpha1.Model, artifact *v1alpha1.ModelArtifact) []v1alpha1.Identifier {
-	if isArtifactUsable(artifact) {
-		return v1alpha1.Identifiers(model.Spec.Aliases, artifact.BaseRepoID())
+func modelIdentifiers(model *v1alpha1.Model, artifact *modelsource.ResolvedArtifact) []v1alpha1.Identifier {
+	if artifact != nil && isArtifactUsable(artifact.Artifact) {
+		return artifact.Sources.Identifiers(model.Spec.Aliases)
 	}
 	if model.Spec.Replicas > 0 {
 		return model.Status.Identifiers
@@ -121,7 +130,7 @@ func isArtifactUsable(artifact *v1alpha1.ModelArtifact) bool {
 }
 
 // apply creates, updates, or deletes all child resources for the model.
-func (r *ModelReconciler) apply(ctx context.Context, model *v1alpha1.Model, artifact *v1alpha1.ModelArtifact, identifiers []v1alpha1.Identifier) error {
+func (r *ModelReconciler) apply(ctx context.Context, model *v1alpha1.Model, artifact *modelsource.ResolvedArtifact, identifiers []v1alpha1.Identifier) error {
 	engineDeployment, err := resources.BuildEngineDeployment(model, artifact)
 	if err != nil {
 		return fmt.Errorf("build engine deployment: %w", err)

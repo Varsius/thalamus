@@ -12,6 +12,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 
 	"github.com/cobaltcore-dev/thalamus/api/v1alpha1"
+	"github.com/cobaltcore-dev/thalamus/internal/modelsource"
 	"github.com/cobaltcore-dev/thalamus/internal/operator/resources/helpers"
 	"github.com/cobaltcore-dev/thalamus/internal/operator/testutil"
 )
@@ -28,7 +29,7 @@ func TestModelNames(t *testing.T) {
 
 func TestBuildEngineDeployment(t *testing.T) {
 	model, artifact := testutil.Fixture("tiny-llm", "default").Build()
-	dep, err := BuildEngineDeployment(model, artifact)
+	dep, err := BuildEngineDeployment(model, testutil.ResolveArtifact(artifact))
 	if err != nil {
 		t.Fatalf("BuildEngineDeployment: %v", err)
 	}
@@ -115,8 +116,8 @@ func TestBuildEngineDeployment(t *testing.T) {
 	if c.Name != "model-download" {
 		t.Errorf("init container name:\ngot:  %q\nwant: model-download", c.Name)
 	}
-	if c.Image != modelDownloadImage {
-		t.Errorf("init container image:\ngot:  %q\nwant: %q", c.Image, modelDownloadImage)
+	if c.Image != modelsource.HuggingFaceDownloadImage {
+		t.Errorf("init container image:\ngot:  %q\nwant: %q", c.Image, modelsource.HuggingFaceDownloadImage)
 	}
 
 	if !slices.Equal(c.Command, []string{"uvx"}) {
@@ -138,7 +139,7 @@ func TestBuildEngineDeployment(t *testing.T) {
 func TestBuildEngineDeployment_PVCArtifact(t *testing.T) {
 	model, artifact := testutil.Fixture("tiny-llm", "default").Build()
 	artifact.Spec.Volume = &v1alpha1.ModelArtifactVolume{ClaimName: "model-data"}
-	dep, err := BuildEngineDeployment(model, artifact)
+	dep, err := BuildEngineDeployment(model, testutil.ResolveArtifact(artifact))
 	if err != nil {
 		t.Fatalf("BuildEngineDeployment: %v", err)
 	}
@@ -170,7 +171,7 @@ func TestBuildEngineDeployment_PVCArtifact(t *testing.T) {
 func TestBuildEngineDeployment_PVCArtifactDraft(t *testing.T) {
 	model, artifact := testutil.Fixture("tiny-llm", "default").Draft("hf://arnir0/Tiny-Draft").Build()
 	artifact.Spec.Volume = &v1alpha1.ModelArtifactVolume{ClaimName: "model-data"}
-	dep, err := BuildEngineDeployment(model, artifact)
+	dep, err := BuildEngineDeployment(model, testutil.ResolveArtifact(artifact))
 	if err != nil {
 		t.Fatalf("BuildEngineDeployment: %v", err)
 	}
@@ -190,7 +191,7 @@ func TestBuildEngineDeployment_IdentityIsNotUserControllable(t *testing.T) {
 	model.Spec.Serving.Engine.DeprecatedServiceAccount = "privileged"
 	model.Spec.Serving.Engine.AutomountServiceAccountToken = new(true)
 
-	dep, err := BuildEngineDeployment(model, artifact)
+	dep, err := BuildEngineDeployment(model, testutil.ResolveArtifact(artifact))
 	if err != nil {
 		t.Fatalf("BuildEngineDeployment: %v", err)
 	}
@@ -220,7 +221,7 @@ func TestBuildEngineDeployment_UserOverrides(t *testing.T) {
 			PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{ClaimName: "my-model-cache"},
 		},
 	}
-	dep, err := BuildEngineDeployment(model, artifact)
+	dep, err := BuildEngineDeployment(model, testutil.ResolveArtifact(artifact))
 	if err != nil {
 		t.Fatalf("BuildEngineDeployment: %v", err)
 	}
@@ -253,7 +254,7 @@ func TestBuildEngineDeployment_UserEnvWins(t *testing.T) {
 	model.Spec.Serving.Engine.Containers[0].Env = append(model.Spec.Serving.Engine.Containers[0].Env,
 		corev1.EnvVar{Name: "HOME", Value: "/root"},
 	)
-	dep, err := BuildEngineDeployment(model, artifact)
+	dep, err := BuildEngineDeployment(model, testutil.ResolveArtifact(artifact))
 	if err != nil {
 		t.Fatalf("BuildEngineDeployment: %v", err)
 	}
@@ -278,7 +279,7 @@ func TestBuildEngineDeployment_UserEnvWins(t *testing.T) {
 func TestBuildEngineDeployment_MultipleReplicas(t *testing.T) {
 	model, artifact := testutil.Fixture("tiny-llm", "default").Build()
 	model.Spec.Replicas = 3
-	dep, err := BuildEngineDeployment(model, artifact)
+	dep, err := BuildEngineDeployment(model, testutil.ResolveArtifact(artifact))
 	if err != nil {
 		t.Fatalf("BuildEngineDeployment: %v", err)
 	}
@@ -290,7 +291,7 @@ func TestBuildEngineDeployment_MultipleReplicas(t *testing.T) {
 func TestBuildEngineDeployment_ZeroReplicas(t *testing.T) {
 	model, artifact := testutil.Fixture("tiny-llm", "default").Build()
 	model.Spec.Replicas = 0
-	dep, err := BuildEngineDeployment(model, artifact)
+	dep, err := BuildEngineDeployment(model, testutil.ResolveArtifact(artifact))
 	if err != nil {
 		t.Fatalf("BuildEngineDeployment: %v", err)
 	}
@@ -319,7 +320,7 @@ func TestBuildEngineDeployment_NilArtifact(t *testing.T) {
 func TestBuildEngineDeployment_NodeSelector(t *testing.T) {
 	model, artifact := testutil.Fixture("tiny-llm", "default").Build()
 	model.Spec.Serving.Engine.NodeSelector = map[string]string{"kubernetes.io/arch": "amd64"}
-	dep, err := BuildEngineDeployment(model, artifact)
+	dep, err := BuildEngineDeployment(model, testutil.ResolveArtifact(artifact))
 	if err != nil {
 		t.Fatalf("BuildEngineDeployment: %v", err)
 	}
@@ -330,7 +331,7 @@ func TestBuildEngineDeployment_NodeSelector(t *testing.T) {
 
 func TestBuildEngineDeployment_NoNodeSelector(t *testing.T) {
 	model, artifact := testutil.Fixture("tiny-llm", "default").Build()
-	dep, err := BuildEngineDeployment(model, artifact)
+	dep, err := BuildEngineDeployment(model, testutil.ResolveArtifact(artifact))
 	if err != nil {
 		t.Fatalf("BuildEngineDeployment: %v", err)
 	}
@@ -341,7 +342,7 @@ func TestBuildEngineDeployment_NoNodeSelector(t *testing.T) {
 
 func TestBuildEngineDeployment_DoesNotInjectHFToken(t *testing.T) {
 	model, artifact := testutil.Fixture("tiny-llm", "default").Build()
-	dep, err := BuildEngineDeployment(model, artifact)
+	dep, err := BuildEngineDeployment(model, testutil.ResolveArtifact(artifact))
 	if err != nil {
 		t.Fatalf("BuildEngineDeployment: %v", err)
 	}
@@ -367,7 +368,7 @@ func TestBuildEngineDeployment_UserSuppliedHFToken(t *testing.T) {
 	}
 	model.Spec.Serving.Engine.Containers[0].Env = append(model.Spec.Serving.Engine.Containers[0].Env, tokenEnv)
 
-	dep, err := BuildEngineDeployment(model, artifact)
+	dep, err := BuildEngineDeployment(model, testutil.ResolveArtifact(artifact))
 	if err != nil {
 		t.Fatalf("BuildEngineDeployment: %v", err)
 	}
@@ -406,7 +407,7 @@ func TestBuildEngineDeployment_UserSuppliedHFToken(t *testing.T) {
 func TestBuildEngineDeployment_Aliases(t *testing.T) {
 	model, artifact := testutil.Fixture("tiny-llm", "default").Build()
 	model.Spec.Aliases = []string{"tiny", "tiny-llm"}
-	dep, err := BuildEngineDeployment(model, artifact)
+	dep, err := BuildEngineDeployment(model, testutil.ResolveArtifact(artifact))
 	if err != nil {
 		t.Fatalf("BuildEngineDeployment: %v", err)
 	}
@@ -427,7 +428,7 @@ func TestBuildEngineDeployment_SidecarContainer(t *testing.T) {
 	model, artifact := testutil.Fixture("tiny-llm", "default").Build()
 	model.Spec.Serving.Engine.Containers = append(model.Spec.Serving.Engine.Containers,
 		corev1.Container{Name: "metrics-agent", Image: "test/agent:latest"})
-	dep, err := BuildEngineDeployment(model, artifact)
+	dep, err := BuildEngineDeployment(model, testutil.ResolveArtifact(artifact))
 	if err != nil {
 		t.Fatalf("BuildEngineDeployment: %v", err)
 	}
@@ -445,7 +446,7 @@ func TestBuildEngineDeployment_SidecarBeforeMain(t *testing.T) {
 	model.Spec.Serving.Engine.Containers = append([]corev1.Container{
 		{Name: "metrics-agent", Image: "test/agent:latest"},
 	}, model.Spec.Serving.Engine.Containers...)
-	dep, err := BuildEngineDeployment(model, artifact)
+	dep, err := BuildEngineDeployment(model, testutil.ResolveArtifact(artifact))
 	if err != nil {
 		t.Fatalf("BuildEngineDeployment: %v", err)
 	}
@@ -464,7 +465,7 @@ func TestBuildEngineDeployment_SidecarBeforeMain(t *testing.T) {
 
 func TestBuildEngineDeployment_Draft(t *testing.T) {
 	model, artifact := testutil.Fixture("tiny-llm", "default").Draft("hf://arnir0/Tiny-Draft").Build()
-	dep, err := BuildEngineDeployment(model, artifact)
+	dep, err := BuildEngineDeployment(model, testutil.ResolveArtifact(artifact))
 	if err != nil {
 		t.Fatalf("BuildEngineDeployment: %v", err)
 	}

@@ -4,8 +4,6 @@
 package v1alpha1
 
 import (
-	"strings"
-
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -82,29 +80,6 @@ type ModelArtifactList struct {
 	metav1.TypeMeta `json:",inline"`
 	metav1.ListMeta `json:"metadata,omitempty"`
 	Items           []ModelArtifact `json:"items"`
-}
-
-// BaseRepoID returns the base model identifier without its scheme.
-func (a *ModelArtifact) BaseRepoID() string {
-	return stripScheme(a.Spec.Base)
-}
-
-// DraftRepoID returns the draft model identifier without its scheme,
-// or an empty string when no draft is configured.
-func (a *ModelArtifact) DraftRepoID() string {
-	if a.Spec.Draft == nil {
-		return ""
-	}
-	return stripScheme(*a.Spec.Draft)
-}
-
-// stripScheme removes the "<scheme>://" prefix from a weights URL, leaving the
-// bare repository identifier shared by every source type.
-func stripScheme(url string) string {
-	if _, rest, ok := strings.Cut(url, "://"); ok {
-		return rest
-	}
-	return url
 }
 
 // UsesPVC reports whether the artifact prefetches to a PVC.
