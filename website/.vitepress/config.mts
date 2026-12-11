@@ -92,7 +92,8 @@ export default {
         text: 'Reference',
         collapsed: false,
         items: [
-          { text: 'Model CRD API', link: '/reference/model-crd-api' },
+          { text: 'Model API', link: '/reference/model-crd-api' },
+          { text: 'ModelArtifact API', link: '/reference/model-artifact-crd-api' },
         ],
       },
       {

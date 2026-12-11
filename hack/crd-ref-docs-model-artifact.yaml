@@ -1,0 +1,9 @@
+# Model types live on the Model API page.
+processor:
+  ignoreFields:
+    - "TypeMeta$"
+  ignoreTypes:
+    - "(ModelArtifactList|Identifier|Model|ModelList|ModelSpec|ModelStatus|ModelArtifactReference|ServingSpec)$"
+
+render:
+  kubernetesVersion: 1.35

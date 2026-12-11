@@ -1,0 +1,9 @@
+# ModelArtifactReference belongs here because it is used by ModelSpec.
+processor:
+  ignoreFields:
+    - "TypeMeta$"
+  ignoreTypes:
+    - "(ModelList|ModelArtifact|ModelArtifactList|ModelArtifactSpec|ModelArtifactStatus|ModelArtifactVolume)$"
+
+render:
+  kubernetesVersion: 1.35

@@ -10,8 +10,10 @@ on:
     tags:
       - 'v*'
     paths:
+      - 'Makefile'
       - 'website/**'
       - 'api/**'
+      - 'hack/**'
       - '.github/workflows/deploy-docs.yml'
   workflow_dispatch:
 
